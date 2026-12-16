@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TransactionImportStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,6 +27,7 @@ class TransactionImport extends Model
     protected function casts(): array
     {
         return [
+            'status' => TransactionImportStatus::class,
             'parsed_amount' => 'decimal:2',
             'parsed_transaction_at' => 'datetime',
             'imported_at' => 'datetime',

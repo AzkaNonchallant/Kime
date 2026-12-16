@@ -23,7 +23,7 @@ return new class extends Migration
             $table->string('parsed_merchant', 180)->nullable();
             $table->dateTime('parsed_transaction_at')->nullable();
             $table->dateTime('imported_at');
-            $table->string('status', 24)->default('menunggu');
+            $table->string('status', 24)->default('pending');
             $table->decimal('confidence', 5, 2)->nullable();
             $table->json('metadata')->nullable();
             $table->timestamps();

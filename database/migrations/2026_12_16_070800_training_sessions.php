@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('session_name', 150);
             $table->date('scheduled_date');
             $table->time('scheduled_time')->nullable();
-            $table->string('status', 24)->default('dijadwalkan');
+            $table->string('status', 24)->default('scheduled');
             $table->dateTime('started_at')->nullable();
             $table->dateTime('completed_at')->nullable();
             $table->integer('duration_seconds')->nullable();

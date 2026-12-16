@@ -15,8 +15,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('activity_id')->constrained('activities')->cascadeOnUpdate()->cascadeOnDelete();
             $table->date('date');
-            // berhasil, gagal, belum_dinilai, dilewati
-            $table->string('status', 24)->default('belum_dinilai');
+            // success, failed, not_evaluated, skipped
+            $table->string('status', 24)->default('not_evaluated');
             $table->text('notes')->nullable();
             $table->dateTime('assessed_at')->nullable();
             $table->timestamps();

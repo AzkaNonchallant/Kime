@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('activity_schedules', function (Blueprint $table) {
             $table->id();
             $table->foreignId('activity_id')->constrained('activities')->cascadeOnUpdate()->cascadeOnDelete();
-            $table->string('frequency', 20)->default('mingguan');
+            $table->string('frequency', 20)->default('weekly');
             $table->smallInteger('repeat_interval')->default(1);
             $table->time('start_time')->nullable();
             $table->smallInteger('duration_minutes')->nullable();

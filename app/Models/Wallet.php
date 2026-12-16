@@ -31,6 +31,11 @@ class Wallet extends Model
         return $this->hasMany(Transaction::class);
     }
 
+    public function incomingTransfers(): HasMany
+    {
+        return $this->hasMany(Transaction::class, 'destination_wallet_id');
+    }
+
     public function mutations(): HasMany
     {
         return $this->hasMany(WalletMutation::class);

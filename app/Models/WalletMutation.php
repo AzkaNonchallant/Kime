@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['transaction_id', 'wallet_id', 'direction', 'amount', 'balance_after'])]
 class WalletMutation extends Model
 {
+    public const IN = 'masuk';
+
+    public const OUT = 'keluar';
+
     public const UPDATED_AT = null;
 
     protected function casts(): array

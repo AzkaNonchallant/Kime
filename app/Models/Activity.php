@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,5 +33,32 @@ class Activity extends Model
     public function logs(): HasMany
     {
         return $this->hasMany(ActivityLog::class);
+    }
+
+    /**
+     * Jadwal yang berlaku pada tanggal tertentu (null bila tidak dijadwalkan).
+     *
+     * Perbandingan memakai tanggal kalender, bukan instant, agar tanggal mulai
+     * dan selesai tidak bergeser oleh perbedaan zona waktu.
+     */
+    public function scheduleOn(CarbonImmutable $date): ?ActivitySchedule
+    {
+        $day = CarbonImmutable::parse($date->toDateString());
+
+        if ($this->start_date && $day->lt(CarbonImmutable::parse($this->start_date->toDateString()))) {
+            return null;
+        }
+
+        if ($this->finish_date && $day->gt(CarbonImmutable::parse($this->finish_date->toDateString()))) {
+            return null;
+        }
+
+        return $this->schedules->first(fn (ActivitySchedule $schedule) => $schedule->active
+            && $schedule->runsOn($day));
+    }
+
+    public function isScheduledOn(CarbonImmutable $date): bool
+    {
+        return $this->scheduleOn($date) !== null;
     }
 }

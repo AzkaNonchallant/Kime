@@ -1,0 +1,2071 @@
+openapi: 3.0.3
+info:
+  title: LIFETRACK API
+  version: 0.1.0
+  description: |
+    REST API untuk aplikasi mobile LIFETRACK.
+    Semua endpoint data pribadi memakai Bearer token Sanctum.
+
+    Format error konsisten:
+    `{ "code": "validation_error", "message": "...", "errors": { "field": ["..."] } }`
+
+    Kode error: `validation_error` (422), `unauthenticated` (401), `forbidden` (403),
+    `not_found` (404), `conflict` (409), `too_many_requests` (429).
+
+servers:
+  - url: /api/v1
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1 }
+    PerPage:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum:
+            - validation_error
+            - unauthenticated
+            - forbidden
+            - not_found
+            - conflict
+            - too_many_requests
+            - method_not_allowed
+            - server_error
+            - http_error
+          example: validation_error
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    User:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        email: { type: string, format: email }
+        email_verified_at: { type: string, format: date-time, nullable: true }
+        time_zone: { type: string, example: Asia/Jakarta }
+        created_at: { type: string, format: date-time }
+
+    AuthToken:
+      type: object
+      properties:
+        token: { type: string }
+        token_type: { type: string, enum: [Bearer] }
+        expires_at: { type: string, format: date-time, nullable: true }
+        user: { $ref: '#/components/schemas/User' }
+
+    TaskCategory:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        icon: { type: string, nullable: true }
+        orders: { type: integer }
+        tasks_count: { type: integer }
+
+    TaskRecurrence:
+      type: object
+      properties:
+        frequency: { type: string, enum: [daily, weekly] }
+        repeat_interval: { type: integer, minimum: 1 }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date, nullable: true }
+        next_at: { type: string, format: date-time, nullable: true }
+        days_of_week:
+          type: array
+          items: { type: integer, minimum: 0, maximum: 6 }
+
+    Task:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        category_id: { type: integer, format: int64, nullable: true }
+        category: { $ref: '#/components/schemas/TaskCategory' }
+        parent_task_id: { type: integer, format: int64, nullable: true }
+        priority: { type: string, enum: [low, normal, high, urgent] }
+        status: { type: string, enum: [pending, in_progress, completed, cancelled] }
+        starts_at: { type: string, format: date-time, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
+        reminder_at: { type: string, format: date-time, nullable: true }
+        completed_at: { type: string, format: date-time, nullable: true }
+        sort_order: { type: integer }
+        recurrence: { $ref: '#/components/schemas/TaskRecurrence' }
+
+    TaskInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, maxLength: 180 }
+        description: { type: string, nullable: true }
+        category_id: { type: integer, format: int64, nullable: true }
+        parent_task_id: { type: integer, format: int64, nullable: true }
+        priority: { type: string, enum: [low, normal, high, urgent], default: normal }
+        status:
+          type: string
+          enum: [pending, in_progress, completed, cancelled]
+          default: pending
+        starts_at: { type: string, format: date-time, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
+        reminder_at: { type: string, format: date-time, nullable: true }
+        sort_order: { type: integer }
+        recurrence:
+          type: object
+          properties:
+            frequency: { type: string, enum: [daily, weekly] }
+            repeat_interval: { type: integer, minimum: 1, default: 1 }
+            start_date: { type: string, format: date }
+            end_date: { type: string, format: date, nullable: true }
+            days_of_week:
+              type: array
+              items: { type: integer, minimum: 0, maximum: 6 }
+
+    ActivitySchedule:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        frequency: { type: string, enum: [daily, weekly] }
+        repeat_interval: { type: integer }
+        start_time: { type: string, nullable: true, example: "05:30:00" }
+        duration_minutes: { type: integer, nullable: true }
+        active: { type: boolean }
+        days_of_week:
+          type: array
+          items: { type: integer, minimum: 0, maximum: 6 }
+
+    FinanceCategory:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        type: { type: string, enum: [income, expense] }
+        icon: { type: string, nullable: true }
+        active: { type: boolean }
+        transactions_count: { type: integer }
+
+    Activity:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        active: { type: boolean }
+        start_date: { type: string, format: date, nullable: true }
+        finish_date: { type: string, format: date, nullable: true }
+        schedules:
+          type: array
+          items: { $ref: '#/components/schemas/ActivitySchedule' }
+
+    ActivityInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 150 }
+        description: { type: string, nullable: true }
+        active: { type: boolean, default: true }
+        start_date: { type: string, format: date, nullable: true }
+        finish_date: { type: string, format: date, nullable: true }
+        schedules:
+          type: array
+          items:
+            type: object
+            properties:
+              frequency: { type: string, enum: [daily, weekly] }
+              repeat_interval: { type: integer, minimum: 1, default: 1 }
+              start_time: { type: string, nullable: true, example: "05:30" }
+              duration_minutes: { type: integer, minimum: 1, maximum: 1440, nullable: true }
+              active: { type: boolean, default: true }
+              days_of_week:
+                type: array
+                items: { type: integer, minimum: 0, maximum: 6 }
+
+    ActivityLog:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        activity_id: { type: integer, format: int64 }
+        date: { type: string, format: date }
+        status: { type: string, enum: [success, failed, not_evaluated, skipped] }
+        notes: { type: string, nullable: true }
+        assessed_at: { type: string, format: date-time, nullable: true }
+
+    ActivityLogInput:
+      type: object
+      required: [date, status]
+      properties:
+        date: { type: string, format: date }
+        status: { type: string, enum: [success, failed, not_evaluated, skipped] }
+        notes: { type: string, maxLength: 2000, nullable: true }
+
+    Wallet:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        type: { type: string, example: bank }
+        currency: { type: string, example: IDR }
+        beginning_balance: { type: string, example: "0.00" }
+        current_balance: { type: string, example: "150000.00" }
+        active: { type: boolean }
+
+    Transaction:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        type: { type: string, enum: [income, expense, transfer] }
+        category_id: { type: integer, format: int64, nullable: true }
+        category: { type: string, nullable: true }
+        wallet_id: { type: integer, format: int64 }
+        destination_wallet_id: { type: integer, format: int64, nullable: true }
+        amount: { type: string, example: "25000.00" }
+        currency: { type: string, example: IDR }
+        merchant: { type: string, nullable: true }
+        status: { type: string, enum: [confirmed, pending, reversed] }
+        source: { type: string, enum: [manual, import, reversal] }
+        occurred_at: { type: string, format: date-time }
+        note: { type: string, nullable: true }
+
+    TransactionInput:
+      type: object
+      required: [type, wallet_id, amount, occurred_at]
+      properties:
+        type: { type: string, enum: [income, expense, transfer] }
+        category_id: { type: integer, format: int64, nullable: true }
+        wallet_id: { type: integer, format: int64 }
+        destination_wallet_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Wajib untuk transfer dan harus berbeda dari wallet_id.
+        amount: { type: string, example: "25000" }
+        currency: { type: string, example: IDR }
+        merchant: { type: string, nullable: true }
+        occurred_at: { type: string, format: date-time }
+        note: { type: string, nullable: true }
+        idempotency_key:
+          type: string
+          nullable: true
+          description: Alternatif header Idempotency-Key.
+
+    CalendarEvent:
+      type: object
+      properties:
+        id: { type: string, description: 'ID gabungan, misalnya task-12 atau workout-8.' }
+        type: { type: string, enum: [task, activity, workout, transaction] }
+        title: { type: string }
+        date: { type: string, format: date }
+        starts_at: { type: string, format: date-time, nullable: true }
+        ends_at: { type: string, format: date-time, nullable: true }
+        status: { type: string }
+        amount: { type: string, nullable: true }
+        currency: { type: string, nullable: true }
+        source_id: { type: integer, format: int64, description: ID record asli di modul sumber. }
+        metadata:
+          type: object
+          additionalProperties: true
+
+    Dashboard:
+      type: object
+      properties:
+        date: { type: string, format: date }
+        timezone: { type: string }
+        tasks:
+          type: object
+          properties:
+            total: { type: integer }
+            completed: { type: integer }
+            pending: { type: integer }
+        activities:
+          type: object
+          properties:
+            total: { type: integer }
+            successful: { type: integer }
+            failed: { type: integer }
+            not_evaluated: { type: integer }
+        workout:
+          type: object
+          properties:
+            scheduled: { type: integer }
+            completed: { type: integer }
+            next_session:
+              type: object
+              nullable: true
+              properties:
+                id: { type: integer }
+                session_name: { type: string }
+                scheduled_date: { type: string, format: date }
+                scheduled_time: { type: string, nullable: true }
+                status: { type: string, enum: [scheduled, completed, skipped, rest_day] }
+        finance:
+          type: object
+          properties:
+            total_balance: { type: string }
+            income_today: { type: string }
+            expense_today: { type: string }
+            currency: { type: string, example: IDR }
+
+    ExerciseMovement:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        body_part: { type: string, nullable: true }
+        tools: { type: string, nullable: true }
+        instruction: { type: string, nullable: true }
+        active: { type: boolean }
+        is_global:
+          type: boolean
+          description: Gerakan bawaan aplikasi (tidak dapat diubah pengguna).
+
+    ExerciseProgramMovement:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        exercise_movement_id: { type: integer, format: int64 }
+        name: { type: string }
+        body_part: { type: string, nullable: true }
+        sort_order: { type: integer }
+        target_sets: { type: integer }
+        target_reps: { type: string }
+        rest_seconds: { type: integer, nullable: true }
+        notes: { type: string, nullable: true }
+
+    ExerciseProgramDay:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        day_of_week:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 = Minggu, 6 = Sabtu.
+        day_name: { type: string }
+        day_type: { type: string, enum: [training, rest] }
+        schedule_time: { type: string, nullable: true, example: '18:00:00' }
+        sort_order: { type: integer }
+        movements:
+          type: array
+          items: { $ref: '#/components/schemas/ExerciseProgramMovement' }
+
+    ExerciseProgram:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        active: { type: boolean }
+        days:
+          type: array
+          items: { $ref: '#/components/schemas/ExerciseProgramDay' }
+        sessions_count: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    ExerciseProgramInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 150 }
+        description: { type: string, nullable: true }
+        active: { type: boolean }
+        days:
+          type: array
+          items:
+            type: object
+            required: [day_of_week, day_name]
+            properties:
+              day_of_week: { type: integer, minimum: 0, maximum: 6 }
+              day_name: { type: string, maxLength: 100 }
+              day_type: { type: string, enum: [training, rest] }
+              schedule_time: { type: string, example: '18:00' }
+              sort_order: { type: integer, minimum: 0 }
+              movements:
+                type: array
+                items:
+                  type: object
+                  required: [exercise_movement_id]
+                  properties:
+                    exercise_movement_id: { type: integer, format: int64 }
+                    sort_order: { type: integer, minimum: 0 }
+                    target_sets: { type: integer, minimum: 1, maximum: 20 }
+                    target_reps: { type: string, maxLength: 30 }
+                    rest_seconds: { type: integer, minimum: 0, maximum: 3600 }
+                    notes: { type: string, maxLength: 500 }
+
+    TrainingSet:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        set_number: { type: integer }
+        weight: { type: string, nullable: true, example: '60.00' }
+        reps: { type: integer, nullable: true }
+        completed: { type: boolean }
+        completed_at: { type: string, format: date-time, nullable: true }
+        notes: { type: string, nullable: true }
+
+    TrainingSessionMovement:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        exercise_movement_id: { type: integer, format: int64, nullable: true }
+        movement_name:
+          type: string
+          description: Snapshot nama gerakan; histori tidak berubah saat master diubah.
+        sort_order: { type: integer }
+        notes: { type: string, nullable: true }
+        sets:
+          type: array
+          items: { $ref: '#/components/schemas/TrainingSet' }
+
+    TrainingSession:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        session_name: { type: string }
+        scheduled_date:
+          type: string
+          format: date
+          description: Tanggal murni, tidak dikonversi zona waktu.
+        scheduled_time: { type: string, nullable: true }
+        exercise_program_day_id: { type: integer, format: int64, nullable: true }
+        status: { type: string, enum: [scheduled, completed, skipped, rest_day] }
+        started_at: { type: string, format: date-time, nullable: true }
+        completed_at: { type: string, format: date-time, nullable: true }
+        duration_seconds: { type: integer, nullable: true }
+        notes: { type: string, nullable: true }
+        movements:
+          type: array
+          items: { $ref: '#/components/schemas/TrainingSessionMovement' }
+
+    TrainingSessionInput:
+      type: object
+      required: [scheduled_date]
+      properties:
+        session_name:
+          type: string
+          maxLength: 150
+          description: Wajib bila tidak memakai exercise_program_day_id.
+        scheduled_date: { type: string, format: date }
+        scheduled_time: { type: string, example: '07:00' }
+        exercise_program_day_id: { type: integer, format: int64, nullable: true }
+        status: { type: string, enum: [scheduled, completed, skipped, rest_day] }
+        notes: { type: string, maxLength: 2000 }
+        movements:
+          type: array
+          items:
+            type: object
+            required: [movement_name]
+            properties:
+              movement_name: { type: string, maxLength: 150 }
+              exercise_movement_id: { type: integer, format: int64, nullable: true }
+              notes: { type: string, maxLength: 500 }
+              sets:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    set_number: { type: integer, minimum: 1, maximum: 99 }
+                    weight: { type: string, example: '60.00' }
+                    reps: { type: integer, minimum: 0, maximum: 1000 }
+                    completed: { type: boolean }
+                    notes: { type: string, maxLength: 500 }
+
+    WalletMutation:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        transaction_id: { type: integer, format: int64 }
+        wallet_id: { type: integer, format: int64 }
+        direction: { type: string, example: masuk }
+        amount: { type: string, example: '25000.00' }
+        balance_after: { type: string, nullable: true, example: '125000.00' }
+        created_at: { type: string, format: date-time }
+
+    Reconciliation:
+      type: object
+      properties:
+        wallet_id: { type: integer, format: int64 }
+        currency: { type: string, example: IDR }
+        beginning_balance: { type: string, example: '100000.00' }
+        mutations_in: { type: string, example: '25000.00' }
+        mutations_out: { type: string, example: '15000.00' }
+        computed_balance: { type: string, example: '110000.00' }
+        stored_balance: { type: string, example: '110000.00' }
+        difference: { type: string, example: '0.00' }
+        matches: { type: boolean }
+
+    TransactionImport:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        source_type: { type: string, enum: [sms, email, api, manual] }
+        external_reference: { type: string, nullable: true }
+        parsed_amount: { type: string, nullable: true }
+        parsed_currency: { type: string, nullable: true }
+        parsed_merchant: { type: string, nullable: true }
+        parsed_transaction_at: { type: string, format: date-time, nullable: true }
+        confidence: { type: string, nullable: true, example: '0.95' }
+        status: { type: string, enum: [pending, confirmed, rejected] }
+        transaction_id: { type: integer, format: int64, nullable: true }
+        metadata: { type: object, nullable: true, additionalProperties: true }
+        imported_at: { type: string, format: date-time }
+
+    TransactionImportInput:
+      type: object
+      required: [source_type, idempotency_key]
+      properties:
+        source_type: { type: string, enum: [sms, email, api, manual] }
+        idempotency_key:
+          type: string
+          maxLength: 120
+          description: Unik per pengguna; pengiriman ulang mengembalikan import yang sama (200).
+        external_reference: { type: string, maxLength: 191 }
+        parsed_amount: { type: string, example: '25000' }
+        parsed_currency: { type: string, example: IDR }
+        parsed_merchant: { type: string, maxLength: 180 }
+        parsed_transaction_at: { type: string, format: date-time }
+        confidence: { type: string, example: '0.95' }
+        metadata: { type: object, additionalProperties: true }
+
+    TransactionImportConfirm:
+      type: object
+      required: [type, wallet_id]
+      properties:
+        type: { type: string, enum: [income, expense, transfer] }
+        wallet_id: { type: integer, format: int64 }
+        destination_wallet_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Wajib untuk transfer dan harus berbeda dari wallet_id.
+        category_id: { type: integer, format: int64, nullable: true }
+        amount:
+          type: string
+          nullable: true
+          description: Wajib bila hasil parsing tidak menyertakan nominal.
+        merchant: { type: string, nullable: true }
+        occurred_at: { type: string, format: date-time }
+        note: { type: string, nullable: true }
+
+    AppNotification:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [todo_reminder, workout_reminder, activity_reminder, daily_summary, import_pending] }
+        title: { type: string }
+        body: { type: string, nullable: true }
+        meta: { type: object, nullable: true, additionalProperties: true }
+        read_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    Settings:
+      type: object
+      properties:
+        todo_reminders: { type: boolean }
+        workout_reminders: { type: boolean }
+        activity_reminders: { type: boolean }
+        daily_summary: { type: boolean }
+        import_pending: { type: boolean }
+        push_enabled: { type: boolean }
+        daily_summary_time: { type: string, example: '20:00' }
+        time_zone: { type: string, example: Asia/Jakarta }
+
+    SettingsInput:
+      type: object
+      properties:
+        todo_reminders: { type: boolean }
+        workout_reminders: { type: boolean }
+        activity_reminders: { type: boolean }
+        daily_summary: { type: boolean }
+        import_pending: { type: boolean }
+        push_enabled: { type: boolean }
+        daily_summary_time: { type: string, example: '20:00' }
+
+    QuickTodoInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, maxLength: 180 }
+        description: { type: string, nullable: true }
+        due_at: { type: string, format: date-time }
+        priority: { type: string, enum: [low, normal, high, urgent] }
+
+    QuickFinanceInput:
+      type: object
+      required: [type, amount]
+      properties:
+        type: { type: string, enum: [income, expense, transfer] }
+        amount: { type: string, example: '15000' }
+        wallet_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Boleh kosong bila pengguna hanya punya satu dompet aktif.
+        destination_wallet_id: { type: integer, format: int64, nullable: true }
+        category_id: { type: integer, format: int64, nullable: true }
+        note: { type: string, maxLength: 1000 }
+        occurred_at: { type: string, format: date-time }
+        idempotency_key: { type: string, maxLength: 100 }
+
+    Analytics:
+      type: object
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        timezone: { type: string }
+        tasks:
+          type: object
+          properties:
+            total: { type: integer }
+            completed: { type: integer }
+            completion_rate: { type: number, example: 0.5 }
+        activities:
+          type: object
+          properties:
+            total: { type: integer }
+            success: { type: integer }
+            failed: { type: integer }
+            not_evaluated: { type: integer }
+            skipped: { type: integer }
+            success_rate: { type: number, example: 0.5 }
+        workout:
+          type: object
+          properties:
+            total: { type: integer }
+            completed: { type: integer }
+            completion_rate: { type: number }
+            total_volume:
+              type: string
+              description: Total beban x repetisi set yang selesai (DECIMAL).
+        finance:
+          type: object
+          properties:
+            income: { type: string }
+            expense: { type: string }
+            net: { type: string }
+            currency: { type: string }
+            expense_by_category:
+              type: array
+              items:
+                type: object
+                properties:
+                  category_id: { type: integer, nullable: true }
+                  category: { type: string }
+                  total: { type: string }
+
+  responses:
+    Unauthorized:
+      description: Token tidak valid atau tidak ada
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Data milik pengguna lain
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Data tidak ditemukan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationError:
+      description: Input tidak valid
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Registrasi email dan password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation]
+              properties:
+                name: { type: string, maxLength: 120 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                password_confirmation: { type: string }
+                time_zone: { type: string, example: Asia/Jakarta }
+                device_name: { type: string, maxLength: 100 }
+      responses:
+        '201':
+          description: Terdaftar
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthToken' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Terlalu banyak percobaan }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Login email dan password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+                device_name: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthToken' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/social:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Login Sign in with Apple / Google memakai id_token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, id_token]
+              properties:
+                provider: { type: string, enum: [apple, google] }
+                id_token: { type: string }
+                time_zone: { type: string, example: Asia/Jakarta }
+                device_name: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Akun sudah ada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthToken' }
+        '201':
+          description: Akun baru dibuat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthToken' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Kirim tautan reset password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Selalu sukses agar email terdaftar tidak bisa ditebak
+        '429': { description: Terlalu banyak percobaan }
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Reset password dengan token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, token, password, password_confirmation]
+              properties:
+                email: { type: string, format: email }
+                token: { type: string }
+                password: { type: string, minLength: 8 }
+                password_confirmation: { type: string }
+      responses:
+        '200': { description: Password diubah dan semua token dicabut }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/email/verify/{id}/{hash}:
+    get:
+      tags: [Auth]
+      security: []
+      summary: Verifikasi email dari tautan
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: hash, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Email terverifikasi }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/email/resend:
+    post:
+      tags: [Auth]
+      summary: Kirim ulang tautan verifikasi
+      responses:
+        '200': { description: Tautan dikirim ulang }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout dan cabut token yang sedang dipakai
+      responses:
+        '204': { description: Token dicabut }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout-all:
+    post:
+      tags: [Auth]
+      summary: Logout dari semua perangkat
+      responses:
+        '204': { description: Semua token dicabut }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /profile:
+    get:
+      tags: [Profile]
+      summary: Profil pengguna aktif
+      responses:
+        '200':
+          description: Profil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Profile]
+      summary: Ubah profil
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 120 }
+                email: { type: string, format: email }
+                time_zone: { type: string, example: Asia/Jakarta }
+      responses:
+        '200': { description: Profil terbaru }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Profile]
+      summary: Hapus akun
+      responses:
+        '204': { description: Akun dihapus }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /profile/password:
+    post:
+      tags: [Profile]
+      summary: Ubah password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, password, password_confirmation]
+              properties:
+                current_password: { type: string }
+                password: { type: string, minLength: 8 }
+                password_confirmation: { type: string }
+      responses:
+        '200': { description: Password diubah, token lain dicabut }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      summary: Ringkasan satu hari menurut zona waktu pengguna
+      parameters:
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+          description: Default hari ini di zona waktu pengguna.
+      responses:
+        '200':
+          description: Ringkasan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /calendar/events:
+    get:
+      tags: [Calendar]
+      summary: Event gabungan semua modul (tanpa duplikasi tabel)
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: types[]
+          in: query
+          schema:
+            type: array
+            items: { type: string, enum: [task, activity, workout, transaction] }
+          style: form
+          explode: true
+      responses:
+        '200':
+          description: Daftar event terurut
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CalendarEvent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: Daftar tugas dengan filter dan view
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, in_progress, completed, cancelled] }
+        - name: priority
+          in: query
+          schema: { type: string, enum: [low, normal, high, urgent] }
+        - name: category_id
+          in: query
+          schema: { type: integer }
+        - name: view
+          in: query
+          schema: { type: string, enum: [today, upcoming, overdue, completed, all] }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar tugas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Task' }
+                  meta:
+                    type: object
+                    properties:
+                      current_page: { type: integer }
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Tasks]
+      summary: Buat tugas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskInput' }
+      responses:
+        '201':
+          description: Tugas dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Task' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /tasks/{task}:
+    parameters:
+      - { name: task, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Tasks]
+      summary: Detail tugas
+      responses:
+        '200': { description: Detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Tasks]
+      summary: Ubah tugas
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskInput' }
+      responses:
+        '200': { description: Tugas terbaru }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Tasks]
+      summary: Hapus tugas (soft delete)
+      responses:
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /tasks/{task}/complete:
+    post:
+      tags: [Tasks]
+      summary: Tandai tugas selesai
+      parameters:
+        - { name: task, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Tugas selesai, completed_at lama dipertahankan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Task' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /task-categories:
+    get:
+      tags: [TaskCategories]
+      summary: Daftar kategori tugas
+      responses:
+        '200':
+          description: Daftar kategori
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/TaskCategory' }
+    post:
+      tags: [TaskCategories]
+      summary: Buat kategori tugas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 80 }
+                icon: { type: string, maxLength: 80, nullable: true }
+                orders: { type: integer, minimum: 0 }
+      responses:
+        '201': { description: Dibuat }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /task-categories/{taskCategory}:
+    parameters:
+      - { name: taskCategory, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [TaskCategories]
+      summary: Detail kategori
+      responses:
+        '200': { description: Detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [TaskCategories]
+      summary: Ubah kategori
+      responses:
+        '200': { description: Terbaru }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [TaskCategories]
+      summary: Hapus kategori
+      responses:
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /activities:
+    get:
+      tags: [Activities]
+      summary: Daftar kegiatan
+      parameters:
+        - name: active
+          in: query
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar kegiatan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Activity' }
+    post:
+      tags: [Activities]
+      summary: Buat kegiatan beserta jadwal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActivityInput' }
+      responses:
+        '201': { description: Dibuat }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /activities/{activity}:
+    parameters:
+      - { name: activity, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Activities]
+      summary: Detail kegiatan
+      responses:
+        '200': { description: Detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Activities]
+      summary: Ubah kegiatan
+      responses:
+        '200': { description: Terbaru }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Activities]
+      summary: Hapus kegiatan
+      responses:
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /activities/{activity}/logs:
+    parameters:
+      - { name: activity, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [ActivityLogs]
+      summary: Riwayat evaluasi kegiatan
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: status
+          in: query
+          schema: { type: string, enum: [success, failed, not_evaluated, skipped] }
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar log
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ActivityLog' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [ActivityLogs]
+      summary: Evaluasi kegiatan pada satu tanggal
+      description: Satu log per kegiatan per tanggal. Tanggal lain tidak tersentuh. Status awal not_evaluated tidak pernah otomatis menjadi failed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActivityLogInput' }
+      responses:
+        '201': { description: Log dibuat }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /activities/{activity}/logs/summary:
+    get:
+      tags: [ActivityLogs]
+      summary: Agregat status evaluasi
+      parameters:
+        - { name: activity, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Total per status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  activity_id: { type: integer }
+                  totals:
+                    type: object
+                    properties:
+                      success: { type: integer }
+                      failed: { type: integer }
+                      not_evaluated: { type: integer }
+                      skipped: { type: integer }
+
+  /activities/{activity}/logs/{log}:
+    parameters:
+      - { name: activity, in: path, required: true, schema: { type: integer } }
+      - { name: log, in: path, required: true, schema: { type: integer } }
+    patch:
+      tags: [ActivityLogs]
+      summary: Ubah log evaluasi
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ActivityLogInput' }
+      responses:
+        '200': { description: Log terbaru }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [ActivityLogs]
+      summary: Hapus log evaluasi
+      responses:
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /finance-categories:
+    get:
+      tags: [FinanceCategories]
+      summary: Daftar kategori keuangan (milik sendiri dan bawaan)
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [income, expense] }
+        - name: active_only
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Daftar kategori
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/FinanceCategory' }
+    post:
+      tags: [FinanceCategories]
+      summary: Buat kategori keuangan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type]
+              properties:
+                name: { type: string, maxLength: 100 }
+                type: { type: string, enum: [income, expense] }
+                icon: { type: string, maxLength: 80, nullable: true }
+                active: { type: boolean }
+      responses:
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/FinanceCategory' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /finance-categories/{finance_category}:
+    parameters:
+      - { name: finance_category, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [FinanceCategories]
+      summary: Detail kategori keuangan
+      responses:
+        '200':
+          description: Detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/FinanceCategory' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [FinanceCategories]
+      summary: Ubah kategori keuangan milik sendiri
+      responses:
+        '200':
+          description: Terbaru
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/FinanceCategory' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [FinanceCategories]
+      summary: Hapus atau nonaktifkan kategori keuangan
+      description: Kategori yang sudah dipakai transaksi dinonaktifkan, bukan dihapus.
+      responses:
+        '200': { description: Dinonaktifkan karena sudah dipakai transaksi }
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /wallets:
+    get:
+      tags: [Wallets]
+      summary: Daftar dompet
+      parameters:
+        - name: active_only
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Daftar dompet
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Wallet' }
+    post:
+      tags: [Wallets]
+      summary: Buat dompet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type]
+              properties:
+                name: { type: string, maxLength: 100 }
+                type: { type: string, maxLength: 30, example: bank }
+                currency: { type: string, example: IDR }
+                beginning_balance: { type: string, example: "0" }
+                active: { type: boolean }
+      responses:
+        '201': { description: Dibuat }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /wallets/{wallet}:
+    parameters:
+      - { name: wallet, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Wallets]
+      summary: Detail dompet
+      responses:
+        '200': { description: Detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Wallets]
+      summary: Ubah dompet
+      responses:
+        '200': { description: Terbaru }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Wallets]
+      summary: Hapus atau nonaktifkan dompet
+      description: Dompet yang sudah punya riwayat transaksi/mutasi akan dinonaktifkan, bukan dihapus.
+      responses:
+        '200': { description: Dinonaktifkan karena punya riwayat }
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /transactions:
+    get:
+      tags: [Transactions]
+      summary: Daftar transaksi
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [income, expense, transfer] }
+        - name: wallet_id
+          in: query
+          schema: { type: integer }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar transaksi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Transaction' }
+    post:
+      tags: [Transactions]
+      summary: Catat transaksi
+      description: |
+        income menambah saldo dompet, expense mengurangi, transfer memindahkan dana
+        dengan dua mutasi. Transaksi dan mutasi dibuat dalam satu database transaction.
+        Kirim header `Idempotency-Key` untuk mencegah transaksi ganda.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionInput' }
+      responses:
+        '201': { description: Dibuat }
+        '200': { description: Idempotency key sudah pernah dipakai, mengembalikan transaksi lama }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /transactions/{transaction}:
+    parameters:
+      - { name: transaction, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Transactions]
+      summary: Detail transaksi
+      responses:
+        '200': { description: Detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Transactions]
+      summary: Koreksi transaksi
+      description: Saldo dompet dipulihkan lalu dihitung ulang dari data baru.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionInput' }
+      responses:
+        '200': { description: Terbaru }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Transactions]
+      summary: Hapus transaksi belum terkonfirmasi
+      responses:
+        '204': { description: Dihapus }
+        '422':
+          description: Transaksi terkonfirmasi tidak boleh dihapus, gunakan reverse
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /transactions/{transaction}/reverse:
+    post:
+      tags: [Transactions]
+      summary: Reversal transaksi terkonfirmasi
+      description: Membuat transaksi kompensasi dan menandai transaksi asal sebagai reversed.
+      parameters:
+        - { name: transaction, in: path, required: true, schema: { type: integer } }
+      responses:
+        '201':
+          description: Transaksi reversal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /calendar/summary:
+    get:
+      tags: [Calendar]
+      summary: Jumlah event per tanggal per jenis
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+          description: Titik acuan bila from/to kosong.
+        - name: types[]
+          in: query
+          schema:
+            type: array
+            items: { type: string, enum: [task, activity, workout, transaction] }
+          style: form
+          explode: true
+      responses:
+        '200':
+          description: Ringkasan harian
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  from: { type: string, format: date }
+                  to: { type: string, format: date }
+                  timezone: { type: string }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date: { type: string, format: date }
+                        counts:
+                          type: object
+                          properties:
+                            task: { type: integer }
+                            activity: { type: integer }
+                            workout: { type: integer }
+                            transaction: { type: integer }
+
+  /analytics:
+    get:
+      tags: [Analytics]
+      summary: Agregat lintas modul untuk rentang tanggal
+      description: Dihitung langsung dari tabel sumber, bukan tabel agregat.
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+          description: Default 30 hari terakhir.
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Agregat
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Analytics' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /wallets/{wallet}/mutations:
+    get:
+      tags: [Wallets]
+      summary: Buku mutasi dompet
+      parameters:
+        - { name: wallet, in: path, required: true, schema: { type: integer } }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar mutasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/WalletMutation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /wallets/{wallet}/reconcile:
+    get:
+      tags: [Wallets]
+      summary: Rekonsiliasi saldo dari saldo awal dan mutasi
+      parameters:
+        - { name: wallet, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Hasil rekonsiliasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Reconciliation' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /exercises:
+    get:
+      tags: [Workout]
+      summary: Library gerakan (bawaan aplikasi + milik sendiri)
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: body_part
+          in: query
+          schema: { type: string }
+        - name: active
+          in: query
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar gerakan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExerciseMovement' }
+    post:
+      tags: [Workout]
+      summary: Tambah gerakan custom
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 150 }
+                body_part: { type: string, maxLength: 80 }
+                tools: { type: string, maxLength: 100 }
+                instruction: { type: string }
+                active: { type: boolean }
+      responses:
+        '201':
+          description: Dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ExerciseMovement' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /exercises/{exercise}:
+    parameters:
+      - { name: exercise, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Workout]
+      summary: Detail gerakan
+      responses:
+        '200': { description: Detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Workout]
+      summary: Ubah gerakan milik sendiri
+      responses:
+        '200': { description: Terbaru }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Workout]
+      summary: Hapus atau nonaktifkan gerakan
+      description: Gerakan yang sudah dipakai program/sesi dinonaktifkan, bukan dihapus.
+      responses:
+        '200': { description: Dinonaktifkan karena sudah dipakai }
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /workout-plans:
+    get:
+      tags: [Workout]
+      summary: Daftar program latihan
+      parameters:
+        - name: active
+          in: query
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar program
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExerciseProgram' }
+    post:
+      tags: [Workout]
+      summary: Buat program latihan mingguan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExerciseProgramInput' }
+      responses:
+        '201': { description: Dibuat }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /workout-plans/{workoutPlan}:
+    parameters:
+      - { name: workoutPlan, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Workout]
+      summary: Detail program
+      responses:
+        '200': { description: Detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Workout]
+      summary: Ubah program
+      description: Sesi lama tidak berubah karena menyimpan snapshot nama.
+      responses:
+        '200': { description: Terbaru }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Workout]
+      summary: Hapus atau nonaktifkan program
+      description: Program yang sudah punya sesi dinonaktifkan, bukan dihapus.
+      responses:
+        '200': { description: Dinonaktifkan karena sudah punya sesi }
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /workout-sessions:
+    get:
+      tags: [Workout]
+      summary: Riwayat sesi latihan
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [scheduled, completed, skipped, rest_day] }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar sesi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/TrainingSession' }
+    post:
+      tags: [Workout]
+      summary: Buat sesi aktual atau custom
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrainingSessionInput' }
+      responses:
+        '201': { description: Dibuat }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /workout-sessions/{workoutSession}:
+    parameters:
+      - { name: workoutSession, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Workout]
+      summary: Detail sesi
+      responses:
+        '200': { description: Detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Workout]
+      summary: Catat set/repetisi/beban atau ubah status
+      responses:
+        '200': { description: Terbaru }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Workout]
+      summary: Hapus sesi yang belum selesai
+      description: Sesi selesai ditandai skipped agar histori tidak hilang.
+      responses:
+        '200': { description: Ditandai skipped }
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /transaction-imports:
+    get:
+      tags: [TransactionImports]
+      summary: Daftar import transaksi
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, confirmed, rejected] }
+        - name: source_type
+          in: query
+          schema: { type: string, enum: [sms, email, api, manual] }
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar import
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/TransactionImport' }
+    post:
+      tags: [TransactionImports]
+      summary: Kirim data hasil parsing (status pending)
+      description: |
+        Import tidak pernah otomatis menjadi transaksi sah. Pengiriman ulang dengan
+        `idempotency_key` yang sama mengembalikan baris lama (200), bukan duplikat.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionImportInput' }
+      responses:
+        '201': { description: Dibuat sebagai pending }
+        '200': { description: Idempotency key sudah pernah dipakai }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /transaction-imports/{transactionImport}:
+    parameters:
+      - { name: transactionImport, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [TransactionImports]
+      summary: Detail import
+      responses:
+        '200': { description: Detail }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [TransactionImports]
+      summary: Koreksi hasil parsing sebelum konfirmasi
+      responses:
+        '200': { description: Terbaru }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [TransactionImports]
+      summary: Hapus import yang belum dikonfirmasi
+      responses:
+        '204': { description: Dihapus }
+        '422': { description: Import terkonfirmasi tidak dapat dihapus }
+
+  /transaction-imports/{transactionImport}/confirm:
+    post:
+      tags: [TransactionImports]
+      summary: Konfirmasi import menjadi transaksi
+      description: Membuat transaksi dan mutasi dompet dalam satu database transaction.
+      parameters:
+        - { name: transactionImport, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionImportConfirm' }
+      responses:
+        '201':
+          description: Transaksi dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/TransactionImport' }
+                  transaction_id: { type: integer, format: int64 }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /transaction-imports/{transactionImport}/reject:
+    post:
+      tags: [TransactionImports]
+      summary: Tolak import tanpa menghapus data mentah
+      parameters:
+        - { name: transactionImport, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Status menjadi rejected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/TransactionImport' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /quick/todo:
+    post:
+      tags: [QuickCapture]
+      summary: Quick Todo (iOS Shortcut/Back Tap)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuickTodoInput' }
+      responses:
+        '201':
+          description: Tugas dibuat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Task' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /quick/finance:
+    post:
+      tags: [QuickCapture]
+      summary: Quick Finance (iOS Shortcut/Back Tap)
+      description: |
+        Dompet boleh dikosongkan bila pengguna hanya punya satu dompet aktif.
+        Transfer tetap wajib menentukan dompet tujuan. Idempotency didukung lewat
+        field `idempotency_key` atau header `Idempotency-Key`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuickFinanceInput' }
+      responses:
+        '201': { description: Transaksi dibuat }
+        '200': { description: Idempotency key sudah pernah dipakai }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /settings:
+    get:
+      tags: [Settings]
+      summary: Preferensi notifikasi (default dibuat otomatis)
+      responses:
+        '200':
+          description: Pengaturan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Settings' }
+    patch:
+      tags: [Settings]
+      summary: Ubah preferensi notifikasi
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SettingsInput' }
+      responses:
+        '200': { description: Terbaru }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Daftar notifikasi in-app
+      description: |
+        Sumber notifikasi (tugas, sesi workout, aktivitas, import, ringkasan harian)
+        dipindai ulang setiap permintaan dan disimpan dengan kunci deduplikasi.
+      parameters:
+        - name: unread
+          in: query
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Daftar notifikasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AppNotification' }
+
+  /notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Jumlah notifikasi belum dibaca
+      responses:
+        '200':
+          description: Jumlah
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      unread: { type: integer }
+
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Tandai semua notifikasi sudah dibaca
+      responses:
+        '200':
+          description: Jumlah yang ditandai
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      marked: { type: integer }
+
+  /notifications/{notification}/read:
+    post:
+      tags: [Notifications]
+      summary: Tandai satu notifikasi sudah dibaca
+      parameters:
+        - { name: notification, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Terbaru
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/AppNotification' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /notifications/{notification}:
+    delete:
+      tags: [Notifications]
+      summary: Hapus notifikasi milik sendiri
+      parameters:
+        - { name: notification, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Dihapus }
+        '403': { $ref: '#/components/responses/Forbidden' }

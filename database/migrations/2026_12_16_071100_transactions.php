@@ -18,7 +18,7 @@ return new class extends Migration
             $table->foreignId('wallet_id')->constrained('wallet')->cascadeOnUpdate()->restrictOnDelete();
             $table->foreignId('destination_wallet_id')->nullable()->constrained('wallet')->cascadeOnUpdate()->restrictOnDelete();
             $table->string('transaction_type', 20);
-            $table->string('status', 24)->default('terkonfirmasi');
+            $table->string('status', 24)->default('confirmed');
             $table->decimal('amount', 15, 2);
             $table->char('currency', 3)->default('IDR');
             $table->string('merchant', 180)->nullable();

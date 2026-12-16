@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('exercise_program_id')->constrained('exercise_program')->cascadeOnUpdate()->cascadeOnDelete();
             $table->tinyInteger('day_of_week');
             $table->string('day_name', 100);
-            $table->string('day_type', 20)->default('latihan');
+            $table->string('day_type', 20)->default('training');
             $table->time('schedule_time')->nullable();
             $table->smallInteger('sort_order')->default(0);
 

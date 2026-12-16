@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\TransactionType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,9 +27,16 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 ])]
 class Transaction extends Model
 {
+    protected $attributes = [
+        'status' => 'confirmed',
+        'source' => 'manual',
+        'currency' => 'IDR',
+    ];
+
     protected function casts(): array
     {
         return [
+            'transaction_type' => TransactionType::class,
             'amount' => 'decimal:2',
             'transaction_at' => 'datetime',
         ];
@@ -61,5 +70,15 @@ class Transaction extends Model
     public function import(): HasOne
     {
         return $this->hasOne(TransactionImport::class);
+    }
+
+    public function scopeConfirmed(Builder $query): Builder
+    {
+        return $query->where('status', 'confirmed');
+    }
+
+    public function isTransfer(): bool
+    {
+        return $this->transaction_type === TransactionType::Transfer;
     }
 }

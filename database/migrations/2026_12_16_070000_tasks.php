@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('title', 180);
             $table->text('description')->nullable();
             $table->string('priority', 20)->default('normal');
-            $table->string('status', 24)->default('tertunda');
+            $table->string('status', 24)->default('pending');
             $table->dateTime('starts_at')->nullable();
             $table->dateTime('due_at')->nullable();
             $table->dateTime('reminder_at')->nullable();
