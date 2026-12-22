@@ -51,6 +51,13 @@ class ApiErrorEnvelopeTest extends TestCase
         $this->assertSame('unauthenticated', $response->json('code'));
     }
 
+    public function test_unauthenticated_api_request_without_json_accept_header_returns_401(): void
+    {
+        $this->get('/api/v1/tasks')
+            ->assertUnauthorized()
+            ->assertJsonPath('code', 'unauthenticated');
+    }
+
     public function test_email_verification_rejects_tampered_signature(): void
     {
         $user = User::factory()->create(['email_verified_at' => null]);
